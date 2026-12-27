@@ -14,6 +14,7 @@ jobs:
         run: |
           make verify
           diff -u results/coverage.txt build/coverage.txt
+          diff -u results/verilog.txt build/verilog.txt
       - name: Record test and synthesis results
         run: |
           echo '```' >> "$GITHUB_STEP_SUMMARY"

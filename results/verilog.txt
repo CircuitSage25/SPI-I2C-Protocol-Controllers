@@ -1,0 +1,2 @@
+IEEE 1364-2005 | Icarus RTL and Yosys netlist
+PASS concurrent SPI and I2C | 12 samples with SCL held low before STOP

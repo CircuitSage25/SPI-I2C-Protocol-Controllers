@@ -13,6 +13,12 @@ if "--i2c" in sys.argv:
     NOTE = "At 169155 ns the controller releases SCL. The target keeps it low until 169189 ns, then acknowledges the address."
     START, STEP = 168980, 40
     INPUTS, OUTPUTS = "i2c_start address stretch ack scl_i sda_i", "busy scl_low sda_low nack"
+if "--read" in sys.argv:
+    filename = "read.png"
+    TITLE = "I²C  /  register readback"
+    NOTE = "SDA falls while SCL is high at 500095 ns. After this repeated START, the target returns A5 from register FF."
+    START, STEP = 499960, 80
+    INPUTS, OUTPUTS = "address reg_addr read_reg scl_i sda_i", "sda_low read_data busy done nack timeout"
 names = INPUTS.split() + OUTPUTS.split()
 build = Path("build")
 results = Path("results")
@@ -90,18 +96,20 @@ log = (build / "rtl.log").read_text()
 summary = (build / "summary.txt").read_text()
 passed = next(s for s in log.splitlines() if s.startswith("PASS "))
 assert summary.count(passed)==3
+compat = (build / "verilog.txt").read_text().splitlines()[-1]
+assert compat.startswith("PASS ")
 html = f"""<!doctype html><meta charset="utf-8"><style>
 body{{width:1220px;margin:0;background:#081529;color:#f1f6ff;padding:36px 42px;font:18px 'DejaVu Sans'}}
 header,footer{{display:flex;justify-content:space-between;align-items:center}}
 header{{letter-spacing:2px;color:#85b5ff;font:bold 16px monospace}}
 b{{color:#43e6d0}}h1{{margin:20px 0 8px;font-size:34px}}p{{margin:0 0 24px;color:#bfd2ec}}
-svg{{font:15px 'DejaVu Sans Mono';background:#0c1e35;border:1px solid #274261;border-radius:12px}}
-pre{{padding:16px 20px;background:#102942;font:17px/1.55 'DejaVu Sans Mono';border-left:4px solid #43e6d0}}
+svg{{font:14px 'DejaVu Sans Mono';background:#0c1e35;border:1px solid #274261;border-radius:12px}}
+pre{{padding:16px 20px;background:#102942;font:16px/1.55 'DejaVu Sans Mono';border-left:4px solid #43e6d0}}
 footer{{color:#afc5e4;font:16px monospace}}span{{color:#7faeff}}
 </style><header>CIRCUITSAGE25 &nbsp; / &nbsp; DIGITAL DESIGN <b>RTL + NETLIST &nbsp; PASS</b></header>
 <h1>{escape(TITLE)}</h1><p>{escape(NOTE)}</p>
 <svg width="1220" height="{height}">{''.join(svg)}</svg>
-<pre>$ vvp build/rtl\n{escape(log.strip())}</pre>
+<pre>$ vvp build/rtl\n{escape(log.strip())}\n\n$ make verilog\n{escape(compat)}</pre>
 <footer><div><span>● Input</span> &nbsp; <b>● Output</b> &nbsp; Buses in hex</div>
 <div>Icarus Verilog &nbsp; / &nbsp; trace.vcd &nbsp; / &nbsp; 1 ps resolution</div></footer>"""
 report = (build / (filename + ".html")).resolve()
@@ -113,5 +121,5 @@ with sync_playwright() as p:
     assert page.evaluate("document.documentElement.scrollWidth") <= 1304
     page.screenshot(path=results/filename,full_page=True)
     browser.close()
-for filename in ["summary.txt","synthesis.txt","coverage.txt","faults.txt","rtl.log","netlist.log","verilator.log"]:
+for filename in ["summary.txt","synthesis.txt","coverage.txt","verilog.txt","faults.txt","rtl.log","netlist.log","verilator.log"]:
     shutil.copyfile(build/filename, results/filename)

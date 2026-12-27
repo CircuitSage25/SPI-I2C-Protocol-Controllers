@@ -1,4 +1,4 @@
 VCD info: dumpfile build/trace.vcd opened for output.
-COVER 256 SPI byte values per direction | 16 address NACKs | 16 data NACKs
-PASS 256 SPI exchanges | 48 I2C writes attempted | 24 stretched clocks
-tb/bench.sv:98: $finish called at 202350000 (1ps)
+COVER 256 SPI values each way | address, data and read address NACK | SCL timeout
+PASS 256 SPI exchanges | 48 raw attempts | 256 register writes | 256 repeated-START reads
+tb/bench.sv:173: $finish called at 905490000 (1ps)

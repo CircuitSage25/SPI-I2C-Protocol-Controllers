@@ -9,7 +9,14 @@ module bench;
     reg stretch=0,ack=0;
     wire scl_i=!(scl_low || stretch);
     wire sda_i=!(sda_low || ack);
-    serial_bus dut(.*);
+    reg [7:0] reg_addr=0;
+    reg use_reg=0,read_reg=0;
+    wire timeout;
+    wire [7:0] read_data;
+    serial_bus_ext dut(.*);
+    reg [7:0] memory [0:255];
+    reg [7:0] pointer,shifted;
+    integer which,starts,clocks,readbacks=0;
     integer i,t,edges,slave_pulses,stretch_ticks,stretched=0,acks=0,rejects=0;
     reg prev_clk,prev_data,started,stopped;
     reg [7:0] observed,expected;
@@ -17,7 +24,7 @@ module bench;
         begin #5 clk=1; #5 clk=0; end
     endtask
     initial begin
-        `ifndef VERILATOR
+`ifndef VERILATOR
         $dumpfile("build/trace.vcd");
         $dumpvars(1,bench);
 `endif
@@ -93,9 +100,76 @@ module bench;
             tick();
         end
         assert(stretched==96 && acks==16 && rejects==32) else $fatal(1,"I2C coverage");
-        $display("COVER 256 SPI byte values per direction | 16 address NACKs | 16 data NACKs");
-        $display("PASS 256 SPI exchanges | 48 I2C writes attempted | 24 stretched clocks");
+        // A pin-level target with 256 byte registers. First populate it
+        // from the wire, then request the registers in reverse order.
+        use_reg=1;
+        address=7'h52;
+        for(which=0;which<513;which=which+1) begin
+            read_reg=(which>=256);
+            reg_addr=read_reg ? ~which[7:0] : which[7:0];
+            payload=reg_addr^8'h5a;
+            if(read_reg) payload=0;
+            i2c_start=1; tick(); i2c_start=0;
+            starts=0; clocks=0; stopped=0;
+            for(t=0;t<210 && !done;t=t+1) begin
+                if(scl_low) begin
+                    // At the repeated address only, the last trial refuses ACK.
+                    ack=(starts==1 && (clocks==8 || clocks==17 || (!read_reg && clocks==26)))
+                        || (starts==2 && clocks==8 && which!=512);
+                    if(starts==2 && clocks>=9 && clocks<17 && which!=512)
+                        ack=!memory[pointer][16-clocks];
+                end
+                #1;
+                prev_clk=scl_i; prev_data=sda_i;
+                #4 clk=1; #5 clk=0;
+                if(prev_clk && scl_i && prev_data!=sda_i) begin
+                    if(!sda_i) begin
+                        if(starts==1) assert(read_reg && clocks==19)
+                            else $fatal(1,"misplaced restart");
+                        starts=starts+1; clocks=0;
+                    end else stopped=1;
+                end
+                if(!prev_clk && scl_i) begin
+                    if(clocks%9!=8) shifted={shifted[6:0],sda_i};
+                    if(clocks==7) assert(shifted===((starts==1)?8'ha4:8'ha5))
+                        else $fatal(1,"address or direction %h",shifted);
+                    if(starts==1 && clocks==16) begin
+                        pointer=shifted;
+                        assert(pointer===reg_addr) else $fatal(1,"register index");
+                    end
+                    if(starts==1 && clocks==25) begin
+                        assert(!read_reg && shifted===payload) else $fatal(1,"write data");
+                        memory[pointer]=shifted;
+                    end
+                    if(starts==2 && clocks==17) assert(sda_i && !sda_low)
+                        else $fatal(1,"missing final controller NACK");
+                    clocks=clocks+1;
+                end
+            end
+            assert(done && stopped && !busy && !timeout && nack===(which==512) &&
+                   starts==(read_reg?2:1) && clocks==((which==512)?10:(read_reg?19:28)))
+                else $fatal(1,"transaction %d starts=%d clocks=%d",which,starts,clocks);
+            if(read_reg && which<512) begin
+                assert(read_data===(reg_addr^8'h5a))
+                    else $fatal(1,"register %h got=%h",reg_addr,read_data);
+                readbacks=readbacks+1;
+            end
+            tick();
+        end
+        // Hold SCL low beyond the watchdog, then recover without reset.
+        i2c_start=1; tick(); i2c_start=0;
+        repeat(3) tick();
+        stretch=1;
+        for(t=0;t<280 && !done;t=t+1) tick();
+        assert(done && timeout && !busy && !scl_low && !sda_low && t>=255)
+            else $fatal(1,"stuck SCL timeout");
+        stretch=0; tick();
+        use_reg=0; read_reg=0; i2c_start=1; tick(); i2c_start=0;
+        for(t=0;t<60 && !done;t=t+1) tick();
+        assert(done && nack && !timeout && !busy && scl_i && sda_i && readbacks==256)
+            else $fatal(1,"bus recovery");
+        $display("COVER 256 SPI values each way | address, data and read address NACK | SCL timeout");
+        $display("PASS 256 SPI exchanges | 48 raw attempts | 256 register writes | 256 repeated-START reads");
         $finish;
     end
-
 endmodule

@@ -1,34 +1,34 @@
 Yosys 0.52 (git sha1 fee39a3284c90249e1d9684cf6944ffbbcbb8f90)
 
-serial_bus (flattened)
-Number of wires:                239
-   Number of wire bits:            385
-   Number of public wires:          67
-   Number of public wire bits:     209
-   Number of ports:                 23
-   Number of port bits:             64
+serial_bus_ext (flattened)
+Number of wires:                573
+   Number of wire bits:            890
+   Number of public wires:          83
+   Number of public wire bits:     304
+   Number of ports:                 28
+   Number of port bits:             83
    Number of memories:               0
    Number of memory bits:            0
    Number of processes:              0
-   Number of cells:                273
-     $_ANDNOT_                      51
-     $_AND_                          5
+   Number of cells:                694
+     $_ANDNOT_                     137
+     $_AND_                         39
      $_DFFE_PP_                      7
-     $_DFF_P_                       12
-     $_MUX_                         32
-     $_NAND_                        10
-     $_NOR_                          8
-     $_NOT_                          8
-     $_ORNOT_                       12
-     $_OR_                          38
+     $_DFF_P_                       20
+     $_MUX_                         51
+     $_NAND_                        30
+     $_NOR_                         19
+     $_NOT_                         14
+     $_ORNOT_                       20
+     $_OR_                         179
      $_SDFFCE_PN0P_                  8
      $_SDFFCE_PP0P_                  1
-     $_SDFFE_PN0N_                  10
-     $_SDFFE_PP0N_                   1
-     $_SDFFE_PP0P_                  54
+     $_SDFFE_PN0P_                  10
+     $_SDFFE_PP0N_                  32
+     $_SDFFE_PP0P_                  80
      $_SDFF_PN0_                     1
      $_SDFF_PP0_                     2
      $_SDFF_PP1_                     1
-     $_XNOR_                         3
-     $_XOR_                          6
+     $_XNOR_                        12
+     $_XOR_                         28
      $scopeinfo                      3

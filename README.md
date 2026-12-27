@@ -1,79 +1,125 @@
-# SPI and I²C controllers
+# SPI mode 0 and I²C register transactions
 
 [![Verilog RTL](assets/verilog.svg)](rtl/design.v) [![RTL and gate-level regression](https://github.com/CircuitSage25/SPI-I2C-Protocol-Controllers/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/CircuitSage25/SPI-I2C-Protocol-Controllers/actions/workflows/verify.yml)
 
-Exchange bytes in both directions over SPI and write a register-sized payload over an open-drain I²C bus. The testbench observes the pins independently of both SPI endpoints and acts as the I²C target.
+The SPI master and slave exchange a byte in both directions. The I²C controller writes bytes and reads registers using repeated START. An independent bus monitor checks what actually travels on the pins, including during simultaneous transfers.
 
-[**Verilog RTL**](rtl/design.v) · [SystemVerilog bench](tb/bench.sv) · [Verification results](results/summary.txt) · [Synthesis report](results/synthesis.txt)
+[**RTL · serial_bus_ext**](rtl/design.v) · [Verilog test](tb/check_v.v) · [SystemVerilog bench](tb/bench.sv) · [Day 2 results](https://github.com/CircuitSage25/ECE-Engineering-Portfolio/blob/main/DAY_2_RESULTS.md#project-8)
 
-## Simulation result
+## Run a Verilog-only test
 
-A5 and C3 travel in opposite directions. Both endpoints sample on rising edges, MSB first.
+With Icarus Verilog, Python 3 and Make installed, run `make verilog` from the repository root. The [runner](scripts/verilog.py) compiles the design and the standalone bench using `iverilog -g2005`. No SystemVerilog sources are needed.
 
-![SPI mode 0  /  byte exchange in Icarus Verilog](results/simulation.png)
+Both controllers start on the same clock. The monitor reconstructs `A4 B5` on I²C while the SPI endpoints exchange `96` and `3C`. The target holds SCL low for 12 samples just before STOP. The writer must keep SDA low and wait before reporting completion.
 
-![I²C clock stretch and address ACK](results/i2c.png)
+```text
+PASS concurrent SPI and I2C | 12 samples with SCL held low before STOP
+```
 
-In the second trace, the controller releases SCL at 169155 ns. The target holds the line low until 169189 ns. On the ninth clock, the writer releases SDA and the target acknowledges address `0x50`.
+[View the RTL and synthesized netlist result](results/verilog.txt)
 
-Each screenshot shows a window of the RTL trace with hexadecimal buses. The console reports the complete run.
+## Simulation trace
 
-## Architecture
+The master sends `A5` while the slave returns `C3`. Each rising edge samples one bit, starting with the most significant bit.
+
+![SPI mode 0 and I²C register transactions simulated signals](results/simulation.png)
+
+The I²C controller releases SCL at **169155 ns**. The target holds it low until 169189 ns. On the ninth rising edge, the target acknowledges address `0x50` by pulling SDA low.
+
+![I²C address acknowledgment after clock stretching](results/i2c.png)
+
+At **500095 ns**, SDA falls while SCL is high, issuing a repeated START. The target returns `A5` from register `FF`. The controller releases SDA for the final NACK and completes the read.
+
+![I²C repeated START and readback](results/read.png)
+
+The trace comes from the SystemVerilog bench running in Icarus. Time is in nanoseconds, buses are hexadecimal and X indicates an unknown value.
+
+## Architecture and interface
 
 ```mermaid
 flowchart LR
-M[SPI master] -->|SCLK, CS, MOSI| S[SPI slave]
+  M[SPI master] -->|CS, SCLK, MOSI| S[SPI slave]
   S -->|MISO| M
-  A[Address and payload] --> W[I2C writer]
-  W -->|Pull low| P[Open drain pads]
-  P -->|Resolved SDA and SCL| W
+  H[Host command] --> C[I2C controller]
+  C -->|Pull low| P[Open drain pads]
+  P -->|Resolved SCL and SDA| C
+  C -->|Data and status| H
 ```
 
-The top `serial_bus` joins an SPI master and slave for local exchange and exposes I²C drive enables and sense inputs. The three modules are reusable individually. All accept active-high synchronous reset. Strobe a start for one clock only when the corresponding bus is idle.
+### SPI
 
-| Bus | Timing and interface |
-|---|---|
-| SPI | Mode 0, idle low. Load both bytes before start. The master divides the system clock by eight. Eight rising edges sample bits 7 through 0. Falling edges advance the transmit data. |
-| SPI completion | Each side pulses done when its byte is ready. The slave samples SCLK using the common system clock. Gate MISO with chip select at a shared physical pad. |
-| I²C | Keep both lines high before requesting a transfer. START precedes seven address bits and a zero write bit. A low ninth bit acknowledges each byte. A NACK terminates the transaction with STOP. |
-| Clock stretching | The controller waits for sensed SCL high before sampling, including before STOP. The nominal bit period is four system clocks. |
+The `serial_bus_ext` verification top joins `spi_master` and `spi_slave` on one system clock. For an external target, instantiate `spi_master` separately and connect MISO to the input pin. Drive both transmit bytes before start in the local example. Pulse start for one cycle while CS is high. The master produces SCLK at one eighth of the system frequency. Both endpoints sample on rising edges and advance on falling edges. Read each receive byte when its done pulse is high.
 
-The drive enables `scl_low` and `sda_low` mean pull the corresponding pin low. A zero releases it. The bench resolves a line as high only when neither participant drives low.
+The slave uses a faster shared clock to detect SCLK edges. Gate its MISO output with chip select at the pad if multiple slaves share a line.
 
-## Verification
+### I²C
 
-Every byte value crosses SPI in each direction. The monitor checks select timing, SCLK phase, pin order and completion. I²C tests cover 16 successful writes, 16 address NACKs and 16 data NACKs. On alternate transfers the target holds a clock low across four controller samples. The monitor reconstructs the address and payload from SDA, checks ACK turnaround and counts clocks up to STOP.
+Instantiate `i2c_controller` for an external bus. The address is seven bits. Pulse `start` for one clock when both lines are high and `busy` is low. Inputs latch at acceptance. In the verification top, `i2c_start` and `payload` connect to `start` and `data`.
+
+| `use_reg` | `read_reg` | Wire transaction |
+|---|---|---|
+| 0 | 0 | START → address + W → data → STOP |
+| 1 | 0 | START → address + W → register → data → STOP |
+| Either | 1 | START → address + W → register → repeated START → address + R → byte → controller NACK → STOP |
+
+Every transmitted byte requires a target ACK. When `done` pulses, check `timeout` and `nack` before using `read_data`. A final controller NACK ends a successful read. A target NACK terminates the request with STOP. If SCL stays low for `STRETCH_LIMIT` consecutive wait clocks (default 255), the controller releases both lines and reports a timeout. Retry only after the bus is idle.
+
+Both pads need pull-ups. Place the following assignments at the bidirectional I/O boundary.
+
+```verilog
+assign scl_pad = scl_low ? 1'b0 : 1'bz;
+assign sda_pad = sda_low ? 1'b0 : 1'bz;
+assign scl_i = scl_pad;
+assign sda_i = sda_pad;
+```
+
+The nominal SCL period is four controller clocks. A 400 kHz input clock gives a nominal 100 kHz SCL before stretching. Use a suitable peripheral clock and verify pad and input timing for the target. The earlier `serial_bus` and `i2c_writer` modules retain their single-byte interfaces.
+
+## Full regression
+
+A pin-level monitor checks 256 SPI exchanges and 48 single-byte I²C attempts. The target acknowledges 16 transfers, rejects 16 addresses and rejects 16 data bytes. It stretches 24 clocks. A separate 256-byte register model stores each byte reconstructed from SDA. The driver reads all locations in reverse order using repeated START and checks for a final controller NACK. Further trials reject the read address, hold SCL low through timeout and verify that another command completes without reset.
 
 ```text
-COVER 256 SPI byte values per direction | 16 address NACKs | 16 data NACKs
-PASS 256 SPI exchanges | 48 I2C writes attempted | 24 stretched clocks
+COVER 256 SPI values each way | address, data and read address NACK | SCL timeout
+PASS 256 SPI exchanges | 48 raw attempts | 256 register writes | 256 repeated-START reads
 ```
 
-The same assertions passed in [Icarus RTL](results/rtl.log), [Verilator RTL](results/verilator.log) and [Icarus after Yosys synthesis](results/netlist.log). The regression compares the coverage and pass lines across runs. The [fault log](results/faults.txt) records three intentionally broken copies that compiled and then failed assertions. These checks measure specific scenarios and faults.
+| Check | Recorded evidence |
+|---|---|
+| Verilog-2005 bench | [Icarus RTL and netlist](results/verilog.txt) |
+| SystemVerilog bench | [Icarus RTL](results/rtl.log) · [Verilator RTL](results/verilator.log) · [Icarus netlist](results/netlist.log) |
+| Synthesis | [Yosys cell breakdown](results/synthesis.txt) · [Tool versions](results/summary.txt) |
+| Fault injection | [Three detected faults](results/faults.txt) · [Mutation script](scripts/faults.py) |
 
-## Reproduce the tests
+Each faulty copy must compile and trigger a testbench failure. The [CI workflow](.github/workflows/verify.yml) also compares fresh results with the committed Verilog and coverage reports.
 
-From a clean checkout on Ubuntu 24.04 or Debian 13, run
+<details>
+<summary><strong>Install the tools and reproduce the evidence</strong></summary>
+
+On Ubuntu 24.04 or Debian 13, run the following from the repository root.
 
 ```sh
 sudo apt-get update
 sudo apt-get install -y python3 make iverilog verilator g++ yosys gtkwave
-make sim                 # Icarus only
-make verify              # two simulators, synthesis, netlist replay, faults and links
-gtkwave build/trace.vcd  # optional interactive inspection
+make verilog             # standalone Verilog-2005 test
+make sim                 # SystemVerilog bench and RTL trace
+make verify              # both benches, lint, synthesis, replay, faults and links
+gtkwave build/trace.vcd  # optional waveform viewer
 ```
 
-The [build scripts](scripts/) keep temporary files in `build/`. Compare `trace.vcd` with `netlist.vcd` using the bench signals. To refresh [results](results/), install Playwright in a Python virtual environment, run `python -m playwright install chromium` and then `make capture`. The [CI workflow](.github/workflows/verify.yml) checks the recorded coverage and retains logs and VCD files for seven days.
+The [scripts](scripts/) keep generated files in `build/`. Compare `trace.vcd` and `netlist.vcd` using the bench signals. To refresh [results](results/), install Playwright in a virtual environment, run `python -m playwright install chromium` and then `make capture`. GitHub Actions retains logs and VCDs for seven days.
 
-GitHub language statistics count the Verilog implementation. SystemVerilog tests and Python automation are tracked separately.
+</details>
+
+## Design review
+
+**How can loopback pass when bit order is wrong?**
+
+Two endpoints using the same reversed convention can agree on the byte. The bench also checks the expected MSB on each rising clock edge, so a shared mistake is visible.
 
 ## Limits and next experiment
 
-SPI uses a common system clock and mode 0 only. I²C implements single-controller writes without timeout, arbitration, reads or repeated START. Add a repeated-START read, input filtering and pad timing constraints before a board trial. Yosys reports generic cells. The tests establish no board measurements, timing closure or physical area.
-
-## Interview questions
-
-Why release SDA before the ninth clock? How can SPI loopback pass with the wrong bit order on both endpoints?
+SPI covers mode 0 with a shared system clock. I²C supports a single controller, one-byte register addresses and one-byte payloads. Multi-controller arbitration, bursts and bus-clear pulses remain outside the design. Before using real pins, add board-specific synchronization and verify rise times. Generic synthesis does not measure timing, physical area or board behavior.
 
 ## References and license
 

@@ -6,7 +6,7 @@ import tempfile
 FAULTS = [
     ('Wrong SPI bit', 'assign mosi=tx[7]', 'assign mosi=tx[0]'),
     ('Invert I2C direction', "{address,1'b0}", "{address,1'b1}"),
-    ('Ignore address NACK', 'if(second || nack)', 'if(second)')
+    ('Ignore address NACK', 'if(nack) state <= STOP_LOW;', "if(1'b0) state <= STOP_LOW;")
 ]
 
 

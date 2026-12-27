@@ -1,6 +1,6 @@
-COVER 256 SPI byte values per direction | 16 address NACKs | 16 data NACKs
-PASS 256 SPI exchanges | 48 I2C writes attempted | 24 stretched clocks
-- tb/bench.sv:98: Verilog $finish
+COVER 256 SPI values each way | address, data and read address NACK | SCL timeout
+PASS 256 SPI exchanges | 48 raw attempts | 256 register writes | 256 repeated-START reads
+- tb/bench.sv:173: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.032 2025-01-01
-- Verilator: $finish at 202us; walltime 0.125 s; speed 1.599 ms/s
-- Verilator: cpu 0.127 s on 1 threads; alloced 17 MB
+- Verilator: $finish at 905us; walltime 0.312 s; speed 4.696 ms/s
+- Verilator: cpu 0.193 s on 1 threads; alloced 17 MB
