@@ -1,0 +1,30 @@
+name: RTL and gate-level regression
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    timeout-minutes: 12
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install digital design tools
+        run: sudo apt-get update && sudo apt-get install -y iverilog verilator yosys g++ make
+      - name: Check RTL, netlist and local documentation
+        run: |
+          make verify
+          diff -u results/coverage.txt build/coverage.txt
+      - name: Record test and synthesis results
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat build/*.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification
+          path: |
+            build/*.txt
+            build/*.log
+            build/*.vcd
+          retention-days: 7

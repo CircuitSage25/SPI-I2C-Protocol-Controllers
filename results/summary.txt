@@ -1,0 +1,12 @@
+Icarus Verilog version 12.0 (stable) ()
+Verilator 5.032 2025-01-01 rev (Debian 5.032-1+b2)
+Yosys 0.52 (git sha1 fee39a3284c90249e1d9684cf6944ffbbcbb8f90)
+
+Icarus RTL
+PASS 256 SPI exchanges | 48 I2C writes attempted | 24 stretched clocks
+Verilator RTL
+PASS 256 SPI exchanges | 48 I2C writes attempted | 24 stretched clocks
+Icarus after Yosys synthesis
+PASS 256 SPI exchanges | 48 I2C writes attempted | 24 stretched clocks
+
+Verilator lint and Yosys check -assert passed.

@@ -1,0 +1,6 @@
+# GitHub language totals cover the synthesizable RTL.
+# Retain native syntax and review diffs for verification and build files.
+rtl/**/*.v linguist-language=Verilog linguist-detectable
+tb/** -linguist-detectable
+scripts/** -linguist-detectable
+Makefile -linguist-detectable

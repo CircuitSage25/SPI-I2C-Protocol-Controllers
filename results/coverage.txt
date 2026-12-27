@@ -1,0 +1,2 @@
+COVER 256 SPI byte values per direction | 16 address NACKs | 16 data NACKs
+PASS 256 SPI exchanges | 48 I2C writes attempted | 24 stretched clocks

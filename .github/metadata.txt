@@ -1,0 +1,2 @@
+SPI mode 0 master and slave plus an I2C write controller in Verilog, with bus-level tests for timing, ACK, NACK and clock stretching.
+verilog rtl-design systemverilog design-verification iverilog verilator yosys spi i2c serial-communication

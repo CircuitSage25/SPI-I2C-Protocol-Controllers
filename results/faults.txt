@@ -1,0 +1,3 @@
+DETECTED Wrong SPI bit | FATAL: bench.sv:36: SPI pin order bit=          2
+DETECTED Invert I2C direction | FATAL: bench.sv:82: bus got=a1 expected=a0
+DETECTED Ignore address NACK | FATAL: bench.sv:91: I2C case=          1 edges=         19 stop=1 nack=1
