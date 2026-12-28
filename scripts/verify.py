@@ -12,7 +12,8 @@ bench = Path("tb/bench.sv")
 
 
 def run(*args, log=None):
-    result = subprocess.run(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    result = subprocess.run(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            timeout=120 if args[0] in ("vvp", build / "obj/Vbench") else None)
     if log:
         (build / log).write_text(result.stdout)
     if result.returncode:
@@ -23,7 +24,7 @@ def run(*args, log=None):
 def simulate(files, label):
     run("iverilog", "-g2012", "-Wall", "-s", "bench",
         "-o", build / label, *files, bench, log=label + "-compile.log")
-    return run("vvp", build / label, log=label + ".log")
+    return run("vvp", "-N", build / label, log=label + ".log")
 
 
 def passing(text):

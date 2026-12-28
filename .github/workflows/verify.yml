@@ -15,6 +15,11 @@ jobs:
           make verify
           diff -u results/coverage.txt build/coverage.txt
           diff -u results/verilog.txt build/verilog.txt
+      - name: Check fault detections against the published cases
+        run: |
+          cut -d '|' -f 1 results/faults.txt > build/expected-faults.txt
+          cut -d '|' -f 1 build/faults.txt > build/observed-faults.txt
+          diff -u build/expected-faults.txt build/observed-faults.txt
       - name: Record test and synthesis results
         run: |
           echo '```' >> "$GITHUB_STEP_SUMMARY"

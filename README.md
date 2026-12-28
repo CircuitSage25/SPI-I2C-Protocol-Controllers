@@ -121,6 +121,10 @@ Two endpoints using the same reversed convention can agree on the byte. The benc
 
 SPI covers mode 0 with a shared system clock. I²C supports a single controller, one-byte register addresses and one-byte payloads. Multi-controller arbitration, bursts and bus-clear pulses remain outside the design. Before using real pins, add board-specific synchronization and verify rise times. Generic synthesis does not measure timing, physical area or board behavior.
 
+## RTL and netlist comparison
+
+`make verify` [compares the traces](scripts/compare.py) of all 15 monitored outputs from the first reset edge at 5 ns. It checks settled values and transition times, including X and Z bits, and reports the first difference. See `build/comparison.txt` for the interval checked. This covers the simulated inputs with zero gate delays.
+
 ## References and license
 
 [NXP I²C bus specification](https://www.nxp.com/docs/en/user-guide/UM10204.pdf) · [Yosys](https://yosyshq.readthedocs.io/projects/yosys/en/latest/) · [MIT](LICENSE) · [Engineering portfolio](https://github.com/CircuitSage25/ECE-Engineering-Portfolio)

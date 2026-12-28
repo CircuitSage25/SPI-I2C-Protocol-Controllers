@@ -1,6 +1,7 @@
 .PHONY: verify sim capture verilog
 verify: verilog
 	python3 scripts/verify.py
+	python3 scripts/compare.py
 	python3 scripts/verilog.py --netlist
 	python3 scripts/faults.py
 	python3 scripts/check.py
