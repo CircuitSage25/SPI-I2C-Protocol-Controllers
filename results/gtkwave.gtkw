@@ -1,0 +1,33 @@
+[size] 1490 483
+[pos] 20 20
+*-17.04027483 680000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[timestart] 0
+[sst_width] 1
+[signals_width] 316
+[sst_expanded] 0
+@200
+-Stimulus
+@28
+bench.spi_start
+@22
+bench.master_tx[7:0]
+@22
+bench.slave_tx[7:0]
+@200
+-SPI transfer
+@28
+bench.cs_n
+@28
+bench.sclk
+@28
+bench.mosi
+@28
+bench.miso
+@22
+bench.master_rx[7:0]
+@22
+bench.slave_rx[7:0]
+@28
+bench.master_done
+@28
+bench.slave_done

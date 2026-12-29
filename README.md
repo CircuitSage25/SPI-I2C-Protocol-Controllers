@@ -18,21 +18,62 @@ PASS concurrent SPI and I2C | 12 samples with SCL held low before STOP
 
 [View the RTL and synthesized netlist result](results/verilog.txt)
 
-## Simulation trace
+## Simulation Results (Required)
 
-The master sends `A5` while the slave returns `C3`. Each rising edge samples one bit, starting with the most significant bit.
+Each annotated reference pairs a bus transaction with the original simulation output.
 
-![SPI mode 0 and I²C register transactions simulated signals](results/simulation.png)
+### SPI mode 0 – byte exchange
 
-The I²C controller releases SCL at **169155 ns**. The target holds it low until 169189 ns. On the ninth rising edge, the target acknowledges address `0x50` by pulling SDA low.
+In SPI mode 0, each endpoint must sample the other byte on rising SCLK edges, starting with the most significant bit.
 
-![I²C address acknowledgment after clock stretching](results/i2c.png)
+![Annotated reference for SPI mode 0 – byte exchange](results/simulation.png)
 
-At **500095 ns**, SDA falls while SCL is high, issuing a repeated START. The target returns `A5` from register `FF`. The controller releases SDA for the final NACK and completes the read.
+### I²C clock stretching
 
-![I²C repeated START and readback](results/read.png)
+The controller must wait while the target holds SCL low, then sample the address acknowledgment on the ninth clock.
 
-The trace comes from the SystemVerilog bench running in Icarus. Time is in nanoseconds, buses are hexadecimal and X indicates an unknown value.
+![Annotated reference for I²C clock stretching](results/i2c.png)
+
+### I²C register readback
+
+The read must issue a repeated START and return `A5` from register `FF` without a timeout.
+
+![Annotated reference for I²C register readback](results/read.png)
+
+## Simulation Results (Observed)
+
+Native GTKWave 3.3.121 captures from the Icarus Verilog simulation. Marker times are in nanoseconds and bus values are hexadecimal.
+
+### SPI mode 0 – byte exchange in GTKWave
+
+**680 ns** · The master received `C3` and the slave received `A5`. The master signals completion with `master_done=1`.
+
+![GTKWave capture of SPI mode 0 – byte exchange](results/gtkwave.png)
+
+### I²C clock stretching in GTKWave
+
+**169170 ns** · `scl_low=0` shows that the controller released SCL. The target still holds `scl_i=0` with `stretch=1` until 169189 ns.
+
+![GTKWave capture of I²C clock stretching](results/gtkwave-i2c.png)
+
+### I²C register readback in GTKWave
+
+**500870 ns** · Following the repeated START at 500095 ns, `read_data=A5` and `done=1` with `nack=0` and `timeout=0`.
+
+![GTKWave capture of I²C register readback](results/gtkwave-read.png)
+
+<details>
+<summary>Reopen these waveforms in GTKWave</summary>
+
+After installing the project dependencies and GTKWave, run `make verify` from the repository root. Choose one of the three views in the order shown above.
+
+```sh
+gtkwave -6 -r results/gtkwave.rc build/trace.vcd results/gtkwave.gtkw
+gtkwave -6 -r results/gtkwave.rc build/trace.vcd results/gtkwave-i2c.gtkw
+gtkwave -6 -r results/gtkwave.rc build/trace.vcd results/gtkwave-read.gtkw
+```
+
+</details>
 
 ## Architecture and interface
 
@@ -104,10 +145,10 @@ sudo apt-get install -y python3 make iverilog verilator g++ yosys gtkwave
 make verilog             # standalone Verilog-2005 test
 make sim                 # SystemVerilog bench and RTL trace
 make verify              # both benches, lint, synthesis, replay, faults and links
-gtkwave build/trace.vcd  # optional waveform viewer
+gtkwave -6 -r results/gtkwave.rc build/trace.vcd results/gtkwave.gtkw
 ```
 
-The [scripts](scripts/) keep generated files in `build/`. Compare `trace.vcd` and `netlist.vcd` using the bench signals. To refresh [results](results/), install Playwright in a virtual environment, run `python -m playwright install chromium` and then `make capture`. GitHub Actions keeps logs and VCDs for one week.
+The [scripts](scripts/) keep generated files in `build/`. Compare `trace.vcd` and `netlist.vcd` using the bench signals. To refresh the annotated reference, install Playwright in a virtual environment, run `python -m playwright install chromium` and then `make capture`. GitHub Actions keeps logs and VCDs for one week.
 
 </details>
 

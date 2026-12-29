@@ -1,0 +1,31 @@
+[size] 1490 457
+[pos] 20 20
+*-16.45531233 169170000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[timestart] 168980000
+[sst_width] 1
+[signals_width] 316
+[sst_expanded] 0
+@200
+-Stimulus
+@28
+bench.i2c_start
+@22
+bench.address[6:0]
+@28
+bench.stretch
+@28
+bench.ack
+@28
+bench.scl_i
+@28
+bench.sda_i
+@200
+-I2C control
+@28
+bench.busy
+@28
+bench.scl_low
+@28
+bench.sda_low
+@28
+bench.nack

@@ -1,0 +1,33 @@
+[size] 1490 483
+[pos] 20 20
+*-17.45531233 500870000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[timestart] 499960000
+[sst_width] 1
+[signals_width] 316
+[sst_expanded] 0
+@200
+-Stimulus
+@22
+bench.address[6:0]
+@22
+bench.reg_addr[7:0]
+@28
+bench.read_reg
+@28
+bench.scl_i
+@28
+bench.sda_i
+@200
+-I2C readback
+@28
+bench.sda_low
+@22
+bench.read_data[7:0]
+@28
+bench.busy
+@28
+bench.done
+@28
+bench.nack
+@28
+bench.timeout
